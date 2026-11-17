@@ -2,7 +2,7 @@
 
 An interactive terminal agent that turns natural-language questions into SQL, runs them against a SQLite database, and shows the SQL along with the results. It handles follow-up questions and recovers from SQL errors automatically.
 
-**Results on the 10 dev questions:** 10/10 correct, P50 latency 0.9s end-to-end, about $0.0006 per query (`deepseek-v4p1-flash`).
+**Results on the 10 dev questions:** 10/10 correct, P50 latency 0.9s end-to-end, about $0.0009 per query (`deepseek-v4p1-flash`).
 
 ## Setup
 
