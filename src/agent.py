@@ -22,6 +22,7 @@ load_dotenv()
 FIREWORKS_BASE_URL = "https://api.fireworks.ai/inference/v1"
 DEFAULT_MODEL = "accounts/fireworks/models/deepseek-v4p1-flash"
 MAX_RETRIES = 2
+MAX_HISTORY_TURNS = 5
 SAMPLE_ROWS = 3
 HISTORY_PREVIEW_ROWS = 5
 
@@ -124,6 +125,10 @@ class SQLAgent:
             {"role": "user", "content": question},
             {"role": "assistant", "content": f"```sql\n{sql}\n```\nResult preview:\n{outcome}"},
         ]
+        if len(self.history) >= MAX_HISTORY_TURNS * 2 + 1:
+            new_history = [self.history[0]]
+            new_history.extend(self.history[-MAX_HISTORY_TURNS*2:])
+            self.history = new_history
         return AgentResult(sql, df, error, attempt, time.perf_counter() - start)
 
 
