@@ -26,7 +26,7 @@ SQL:
 SELECT status, COUNT(*) AS loan_count FROM loan WHERE strftime('%Y', date) = '1997' GROUP BY status ORDER BY status
 ...
 
-> Which of our districts are doing worse than the country as a whole on unemployment?
+> Which districts had a 1996 unemployment rate above the Czech national rate for that year?
 
 SQL: ...
 Search: Czech Republic unemployment rate 1996 average annual percent
@@ -94,7 +94,7 @@ question ──► [system prompt: schema + column docs + sample rows] + recent 
 The code is in [`schemer/agent.py`](schemer/agent.py).
 
 - **Schema introspection, not retrieval.** At startup, Schemer reads every table's `CREATE TABLE` statement from `sqlite_master`, adds the column docs if there are any, and adds 3 sample rows per table. The sample rows show the model real value formats, such as date formats and the casing of names. For the demo database this comes to about 2.4k tokens, small enough to send with every request. At that size, retrieval would add a model call and complexity without improving accuracy.
-- **One tool-calling loop for every question.** The model has two tools, `run_sql` and `web_search`. In each round it either calls tools or writes its answer. Mixed questions need this, because each step depends on the last one. "Find the worst loan books, say what was going on there, show me the loans" means SQL first, then searches about the districts it found, then more SQL. A fixed search-then-SQL pipeline can't do that. Database-only questions pay about 1s for it, because the loop always ends with a call that writes the answer.
+- **One tool-calling loop for every question.** The model has two tools, `run_sql` and `web_search`. In each round it either calls tools or writes its answer. Mixed questions need this, because each step depends on the last one. "Find the districts with the most defaulted loans, look up what was happening there, then list the loans" means SQL first, then searches about the districts it found, then more SQL. A fixed search-then-SQL pipeline can't do that. Database-only questions pay about 1s for it, because the loop always ends with a call that writes the answer.
 - **Errors are tool results.** When SQLite rejects a query, the error text goes back to the model as the tool's output, and the model fixes the query in its next round. No separate retry logic is needed.
 - **The model names its answering query.** The final answer ends with the query that answers the question, in a ```` ```sql ```` block. Schemer re-runs that query, so the table you see always matches the SQL shown. Using "the last query that succeeded" instead often showed the wrong table, because the model often runs an exploratory query (like `SELECT DISTINCT A3`) after the one that answers the question.
 - **Web search is limited and grounded.** The prompt allows a search only for facts the database doesn't have. A comparison with "the country" needs an official figure, because an average of the database's own rows isn't a national figure (the model did exactly that before this rule was added). Once the model has an outside figure, it has to use it in a final SQL filter (for example `WHERE A13 > 3.5`), so the rows it reports come from a query and not from the model reading results. Each search returns the top 5 snippets plus the first 4,000 characters of the top page, because snippets usually leave out the number you need. At most 3 successful searches are allowed per question. Without the limit, the model kept searching to confirm figures it seemed to remember.

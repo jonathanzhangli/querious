@@ -29,9 +29,9 @@ from schemer.eval import DEFAULT_QUESTIONS, results_path
 
 # Questions that need outside facts, so they exercise web_search (not scored: there is no gold answer).
 WEB_QUESTIONS = [
-    "Which of our districts are doing worse than the country as a whole whether that's unemployment or wages?",
-    "Find the districts where the loan book looks worst, tell me what was going on in those places at the time, "
-    "then show me the loans.",
+    "Which districts had a 1996 unemployment rate above the Czech national rate for that year?",
+    "Which three districts have the highest share of loans in default? Look up what was happening economically "
+    "in those districts in the mid-1990s, then list their defaulted loans.",
 ]
 STARTUP_RUNS = 3
 # Fireworks serverless list prices for the default model, USD per 1M tokens, at the time of measurement.
