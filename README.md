@@ -48,7 +48,7 @@ The model itself barely changes between the two. What changes is the context aro
 Requires [uv](https://github.com/astral-sh/uv), `curl`, `unzip` and `sqlite3`.
 
 ```bash
-git clone <this repo> schemer && cd schemer
+git clone https://github.com/jonathanzhangli/schemer.git && cd schemer
 ./setup.sh                 # downloads the demo database (~70 MB) and installs dependencies
 cp .env.example .env       # then set FIREWORKS_API_KEY (or export it in your shell)
 uv run schemer
