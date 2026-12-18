@@ -2,7 +2,7 @@
 
 set -e
 
-echo "Setting up the text-to-SQL agent..."
+echo "Setting up Schemer and its demo database (BIRD financial)..."
 echo ""
 
 BIRD_DEV_URL="https://bird-bench.oss-cn-beijing.aliyuncs.com/dev.zip"
@@ -18,6 +18,8 @@ for cmd in uv curl unzip sqlite3; do
         exit 1
     fi
 done
+
+cd "$(dirname "$0")"
 
 # checksum tool: macOS ships shasum, most Linux distros ship sha256sum
 if command -v shasum &> /dev/null; then
@@ -35,7 +37,7 @@ mkdir -p data
 WORK_DIR=$(mktemp -d)
 trap 'rm -rf "$WORK_DIR"' EXIT
 
-echo "Downloading BIRD dev bundle (financial database subset)..."
+echo "Downloading the BIRD dev bundle (only the financial database is kept)..."
 curl -sL -o "$WORK_DIR/dev.zip" "$BIRD_DEV_URL"
 
 ACTUAL_SHA256=$($SHA_CMD "$WORK_DIR/dev.zip" | awk '{print $1}')
@@ -69,6 +71,6 @@ echo ""
 echo "Setup complete!"
 echo ""
 echo "To get started:"
-echo "  1. Set your FIREWORKS_API_KEY environment variable"
-echo "  2. Run the CLI: uv run cli"
+echo "  1. cp .env.example .env   and set FIREWORKS_API_KEY"
+echo "  2. uv run schemer"
 echo ""

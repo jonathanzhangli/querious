@@ -1,5 +1,26 @@
-.venv/
+# Python
 __pycache__/
-.DS_Store
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Secrets
 .env
-data/financial.sqlite
+.env.*
+!.env.example
+
+# Downloaded demo database (fetched by setup.sh)
+data/*.sqlite
+data/*.sqlite-*
+
+# Eval and benchmark output
+results/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/

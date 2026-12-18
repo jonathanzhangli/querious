@@ -1,0 +1,98 @@
+"""Command-line entry point.
+
+schemer [--db PATH] [--docs DIR] [--model MODEL]   interactive session (default)
+schemer eval [...]                                 accuracy on the benchmark questions
+schemer bench [...]                                latency, cost and throughput under load
+"""
+
+import argparse
+import sys
+from pathlib import Path
+
+from schemer import __version__
+from schemer.agent import DEFAULT_MODEL, MAX_HISTORY_TURNS, Agent, Step
+from schemer.db import DEMO_DB_PATH, find_docs_dir, load_db
+
+MAX_DISPLAY_ROWS = 20
+SUBCOMMANDS = {"eval": "schemer.eval", "bench": "schemer.bench"}
+
+
+def print_step(step: Step) -> None:
+    """Show each tool call as it happens, since web questions can take several seconds per step."""
+    if step.tool == "web_search":
+        print(f"\nSearch: {step.query}")
+        for url in step.urls:
+            print(f"  {url}")
+    else:
+        print(f"\nSQL:\n{step.query}\n")
+        if step.df is not None:
+            print(step.df.head(MAX_DISPLAY_ROWS).to_string(index=False))
+            if len(step.df) > MAX_DISPLAY_ROWS:
+                print(f"... ({len(step.df)} rows total)")
+    if step.error:
+        print(f"  Error: {step.error}")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="schemer",
+        description="Ask questions about a SQLite database in plain English. Schemer writes the SQL, runs it "
+        "read-only, and shows the query, the rows and a short answer.",
+        epilog="Subcommands: 'schemer eval --help' (benchmark accuracy), 'schemer bench --help' (latency under load).",
+    )
+    parser.add_argument("--db", default=str(DEMO_DB_PATH), help="path to a SQLite database (default: the demo DB)")
+    parser.add_argument(
+        "--docs",
+        help="folder of per-table column-doc CSVs (default: database_description/ next to the DB, if present)",
+    )
+    parser.add_argument("--model", default=DEFAULT_MODEL, help="Fireworks model id")
+    parser.add_argument(
+        "--history", type=int, default=MAX_HISTORY_TURNS, help="previous turns kept for follow-up questions"
+    )
+    parser.add_argument("--version", action="version", version=f"schemer {__version__}")
+    return parser
+
+
+def chat(argv: list[str]) -> None:
+    args = build_parser().parse_args(argv)
+    docs_dir = Path(args.docs) if args.docs else find_docs_dir(args.db)
+
+    try:
+        agent = Agent(load_db(args.db), model=args.model, docs_dir=docs_dir, max_history_turns=args.history)
+    except (FileNotFoundError, RuntimeError) as e:  # missing database or API key
+        sys.exit(f"Error: {e}")
+    print(f"Connected to {args.db} using {args.model}" + (f" (column docs: {docs_dir})" if docs_dir else ""))
+    print("Ask a question (follow-ups welcome). Type 'exit' or 'quit' to leave.\n")
+
+    while True:
+        try:
+            question = input("> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            break
+        if question.lower() in {"exit", "quit"}:
+            break
+        if not question:
+            continue
+
+        try:
+            result = agent.ask(question, on_step=print_step)
+        except Exception as e:  # API/network errors shouldn't kill the session
+            print(f"Error: {e}\n")
+            continue
+
+        print(f"\n{result.answer or '(no answer)'}")
+        print(f"\n({result.latency_s:.1f}s, {result.model_calls} model call(s), {len(result.steps)} tool call(s))\n")
+
+
+def main(argv: list[str] | None = None) -> None:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] in SUBCOMMANDS:
+        import importlib
+
+        importlib.import_module(SUBCOMMANDS[argv[0]]).main(argv[1:])
+    else:
+        chat(argv)
+
+
+if __name__ == "__main__":
+    main()
