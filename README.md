@@ -39,7 +39,7 @@ SELECT A2 AS district, A3 AS region, A13 AS unemployment_1996 FROM district WHER
 
 ## Why
 
-Most text-to-SQL demos are a single prompt: "Convert this question to SQL." On a real schema that approach mostly produces SQL that doesn't run, because the model invents table and column names. On the bundled benchmark, that prompt gets 0 to 4 out of 10 questions right, depending on the model. Schemer gets 10/10 with the same model.
+Most text-to-SQL demos are a single prompt: "Convert this question to SQL." On a real schema that approach mostly produces SQL that doesn't run, because the model invents table and column names. On the bundled benchmark, that prompt gets 3 out of 10 questions right. Schemer gets 10/10 with the same model.
 
 The model itself barely changes between the two. What changes is the context around it: the actual schema, what the coded values mean, a way to see and fix its own errors, and a rule that every reported number has to come from a query. Schemer is a small, readable implementation of that idea. The agent is about 300 lines with no framework, so it's easy to change.
 
@@ -96,7 +96,7 @@ The code is in [`schemer/agent.py`](schemer/agent.py).
 - **Schema introspection, not retrieval.** At startup, Schemer reads every table's `CREATE TABLE` statement from `sqlite_master`, adds the column docs if there are any, and adds 3 sample rows per table. The sample rows show the model real value formats, such as date formats and the casing of names. For the demo database this comes to about 2.4k tokens, small enough to send with every request. At that size, retrieval would add a model call and complexity without improving accuracy.
 - **One tool-calling loop for every question.** The model has two tools, `run_sql` and `web_search`. In each round it either calls tools or writes its answer. Mixed questions need this, because each step depends on the last one. "Find the worst loan books, say what was going on there, show me the loans" means SQL first, then searches about the districts it found, then more SQL. A fixed search-then-SQL pipeline can't do that. Database-only questions pay about 1s for it, because the loop always ends with a call that writes the answer.
 - **Errors are tool results.** When SQLite rejects a query, the error text goes back to the model as the tool's output, and the model fixes the query in its next round. No separate retry logic is needed.
-- **The model names its answering query.** The final answer ends with the query that answers the question, in a ```` ```sql ```` block. Schemer re-runs that query, so the table you see always matches the SQL shown. Using "the last query that succeeded" instead lost 2 of the 10 benchmark questions, because the model often runs an exploratory query (like `SELECT DISTINCT A3`) after the one that answers the question.
+- **The model names its answering query.** The final answer ends with the query that answers the question, in a ```` ```sql ```` block. Schemer re-runs that query, so the table you see always matches the SQL shown. Using "the last query that succeeded" instead often showed the wrong table, because the model often runs an exploratory query (like `SELECT DISTINCT A3`) after the one that answers the question.
 - **Web search is limited and grounded.** The prompt allows a search only for facts the database doesn't have. A comparison with "the country" needs an official figure, because an average of the database's own rows isn't a national figure (the model did exactly that before this rule was added). Once the model has an outside figure, it has to use it in a final SQL filter (for example `WHERE A13 > 3.5`), so the rows it reports come from a query and not from the model reading results. Each search returns the top 5 snippets plus the first 4,000 characters of the top page, because snippets usually leave out the number you need. At most 3 successful searches are allowed per question. Without the limit, the model kept searching to confirm figures it seemed to remember.
 - **No limit on rounds.** An earlier limit of 6 rounds was removed. Web questions hit it regularly, and the forced "answer now" call that followed sometimes returned SQL with no written answer.
 - **Bounded, compact history.** After each question, the history keeps the question, the answering SQL, a 5-row preview of its result and the written answer. It doesn't keep tool calls, search results or fetched pages. That's enough for "now only the ones still running". Only the last 5 turns are kept (`--history` to change), plus the system prompt, so prompt size stays flat however long the session runs.
@@ -109,14 +109,9 @@ The demo database is BIRD's `financial` database: a 1990s Czech retail bank with
 
 | Model | Schemer | P50 latency | One-line prompt |
 |---|---|---|---|
-| **deepseek-v4p1-flash** (default) | **10/10** (in each of 5 runs) | 1.8–3.0s | 4/10 |
-| kimi-k3 | 10/10 | 5.3s | 2/10 |
-| glm-5p3-flash | 9/10\* | 2.0s | 4/10 |
-| gpt-oss-120b | 8/10 | 1.0s | 0/10 |
+| **deepseek-v4p1-flash** (default) | **10/10** (in each of 3 runs) | 1.8–2.2s | 3/10 |
 
-The deepseek row uses the current tool-loop design. The other rows were measured with an earlier design that made a single call with a retry on error, and haven't been re-run yet. Almost all of the one-line prompt's failures are SQL that doesn't run, because it invents names.
-
-\* glm's q_008 result is actually right. Two districts tie at 53 owners, and the strict ordering check expects them in the gold answer's order.
+Other Fireworks models with tool calling can be compared with `schemer eval --model <id> --baseline`. Almost all of the one-line prompt's failures are SQL that doesn't run, because it invents table and column names.
 
 10 questions is a small set. It shows the approach works, not that Schemer is ready for production.
 
@@ -128,17 +123,17 @@ Results for `deepseek-v4p1-flash`, benchmark ×3:
 
 | Users | P50 | P95 | Questions/s | Failed | SDK retries |
 |---|---|---|---|---|---|
-| 1 | 1.99s | 3.54s | 0.45 | 0 | 0 |
-| 8 | 2.16s | 4.11s | 2.56 | 0 | 0 |
-| 16 | 2.31s | 4.47s | 3.81 | 0 | 0 |
+| 1 | 1.98s | 3.52s | 0.44 | 0 | 0 |
+| 8 | 2.29s | 3.64s | 2.20 | 0 | 0 |
+| 16 | 2.18s | 3.81s | 4.52 | 0 | 0 |
 
 - **Startup is about 0.4s.** Nearly all of it is importing `openai`, `pandas` and `ddgs`. Reading the schema takes about 20ms.
-- **Over 99% of a question's time is LLM time:** about 2.3 calls of about 1s each. SQL takes about 20ms.
-- **Load:** going from 1 to 16 users raised latency by only about 15%, and throughput scaled about 8×. No rate limiting showed up.
-- **Cost:** a database-only question uses about 7k prompt and about 260 completion tokens across its calls. At $0.30 per 1M input tokens and $1.20 per 1M output tokens (Fireworks serverless pricing for this model when measured; pass `--price-in` and `--price-out` to change), that's about **$0.0024 per question, or about $2.40 per 1,000**. The schema is about 95% of every request, so prompt caching should cut this by several times.
+- **Over 99% of a question's time is LLM time:** about 2.1 calls of about 1s each. SQL takes a few milliseconds.
+- **Load:** going from 1 to 16 users barely moved P50 latency, and throughput scaled about 10×. No rate limiting showed up.
+- **Cost:** a database-only question uses about 6.5k prompt and about 155 completion tokens across its calls. At $0.30 per 1M input tokens and $1.20 per 1M output tokens (Fireworks serverless pricing for this model when measured; pass `--price-in` and `--price-out` to change), that's about **$0.0021 per question, or about $2.10 per 1,000**. The schema is about 95% of every request, so prompt caching should cut this by several times.
 - **Web questions are a different workload.** They take about 40s: about 24s in search and 17s in LLM calls. They use about 6.5 model calls and about 44k prompt tokens each, because every round resends the growing conversation. At scale, the free search backend, not inference, is the bottleneck.
 
-**Why this model.** `deepseek-v4p1-flash` was the only one of the four models tried that got 10/10 and also stayed around 2s P50. It supports function calling on Fireworks. Any Fireworks model with tool calling works with `--model`. Run `schemer eval --model <id>` to check one before switching.
+**Why this model.** `deepseek-v4p1-flash` gets 10/10 on the benchmark at around 2s P50, and was the best of the models I tried on accuracy and latency together. It supports function calling on Fireworks. Any Fireworks model with tool calling works with `--model`. Run `schemer eval --model <id>` to check one before switching.
 
 ## Limitations
 

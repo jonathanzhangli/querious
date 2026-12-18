@@ -1,0 +1,148 @@
+[
+  {
+    "id": "q_001",
+    "question": "How many clients are there in total?",
+    "tier": 1,
+    "gold_sql": "SELECT COUNT(*) AS client_count FROM client",
+    "expected_result": [
+      {
+        "client_count": 5369
+      }
+    ],
+    "evaluation": "sql_result_match"
+  },
+  {
+    "id": "q_002",
+    "question": "How many credit cards of type 'gold' have been issued?",
+    "tier": 1,
+    "gold_sql": "SELECT COUNT(*) AS gold_cards FROM card WHERE type = 'gold'",
+    "expected_result": [
+      {
+        "gold_cards": 88
+      }
+    ],
+    "evaluation": "sql_result_match"
+  },
+  {
+    "id": "q_003",
+    "question": "How many accounts have statements issued weekly?",
+    "tier": 1,
+    "gold_sql": "SELECT COUNT(*) AS weekly_accounts FROM account WHERE frequency = 'POPLATEK TYDNE'",
+    "expected_result": [
+      {
+        "weekly_accounts": 240
+      }
+    ],
+    "evaluation": "sql_result_match"
+  },
+  {
+    "id": "q_004",
+    "question": "What is the amount of the largest single loan ever granted? Return only the amount.",
+    "tier": 1,
+    "gold_sql": "SELECT MAX(amount) AS max_loan FROM loan",
+    "expected_result": [
+      {
+        "max_loan": 590820
+      }
+    ],
+    "evaluation": "sql_result_match"
+  },
+  {
+    "id": "q_005",
+    "question": "How many loans were granted in 1997?",
+    "tier": 2,
+    "gold_sql": "SELECT COUNT(*) AS loan_count FROM loan WHERE strftime('%Y', date) = '1997'",
+    "expected_result": [
+      {
+        "loan_count": 196
+      }
+    ],
+    "evaluation": "sql_result_match"
+  },
+  {
+    "id": "q_006",
+    "question": "How many accounts were opened in districts belonging to the east Bohemia region?",
+    "tier": 2,
+    "gold_sql": "SELECT COUNT(*) AS account_count FROM account a JOIN district d ON a.district_id = d.district_id WHERE d.A3 = 'east Bohemia'",
+    "expected_result": [
+      {
+        "account_count": 544
+      }
+    ],
+    "evaluation": "sql_result_match"
+  },
+  {
+    "id": "q_007",
+    "question": "What is the average loan amount for loans whose contract is running but the client is in debt? Round to two decimals.",
+    "tier": 2,
+    "gold_sql": "SELECT ROUND(AVG(amount), 2) AS avg_amount FROM loan WHERE status = 'D'",
+    "expected_result": [
+      {
+        "avg_amount": 249284.53
+      }
+    ],
+    "evaluation": "sql_result_match"
+  },
+  {
+    "id": "q_008",
+    "question": "Which three regions have the most accounts? List region and account count, ordered by account count descending.",
+    "tier": 3,
+    "gold_sql": "SELECT d.A3 AS region, COUNT(*) AS account_count FROM account a JOIN district d ON a.district_id = d.district_id GROUP BY d.A3 ORDER BY account_count DESC LIMIT 3",
+    "expected_result": [
+      {
+        "region": "north Moravia",
+        "account_count": 793
+      },
+      {
+        "region": "south Moravia",
+        "account_count": 778
+      },
+      {
+        "region": "central Bohemia",
+        "account_count": 574
+      }
+    ],
+    "evaluation": "sql_result_match"
+  },
+  {
+    "id": "q_009",
+    "question": "How many distinct account owners hold a gold card?",
+    "tier": 3,
+    "gold_sql": "SELECT COUNT(DISTINCT dp.client_id) AS owner_count FROM card c JOIN disp dp ON c.disp_id = dp.disp_id WHERE c.type = 'gold' AND dp.type = 'OWNER'",
+    "expected_result": [
+      {
+        "owner_count": 88
+      }
+    ],
+    "evaluation": "sql_result_match"
+  },
+  {
+    "id": "q_010",
+    "question": "For each loan status, what is the number of loans and the total amount lent? Order by status.",
+    "tier": 3,
+    "gold_sql": "SELECT status, COUNT(*) AS loan_count, SUM(amount) AS total_amount FROM loan GROUP BY status ORDER BY status",
+    "expected_result": [
+      {
+        "status": "A",
+        "loan_count": 203,
+        "total_amount": 18603216
+      },
+      {
+        "status": "B",
+        "loan_count": 31,
+        "total_amount": 4362348
+      },
+      {
+        "status": "C",
+        "loan_count": 403,
+        "total_amount": 69078372
+      },
+      {
+        "status": "D",
+        "loan_count": 45,
+        "total_amount": 11217804
+      }
+    ],
+    "evaluation": "sql_result_match"
+  }
+]
