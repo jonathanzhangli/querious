@@ -181,3 +181,7 @@ tests/                   # unit tests with a tiny fixture database and a fake mo
 ## Data and attribution
 
 The demo database and its column docs come from the [BIRD benchmark](https://bird-bench.github.io/) (Li et al., NeurIPS 2023) and are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). See [BIRD_LICENSE.md](BIRD_LICENSE.md) for the citation and details. Schemer doesn't depend on this dataset. It's the bundled demo.
+
+## License
+
+MIT. See [LICENSE](LICENSE). The bundled BIRD data keeps its own license (CC BY-SA 4.0); see [BIRD_LICENSE.md](BIRD_LICENSE.md).
