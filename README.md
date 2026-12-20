@@ -182,6 +182,14 @@ tests/                   # unit tests with a tiny fixture database and a fake mo
 
 The demo database and its column docs come from the [BIRD benchmark](https://bird-bench.github.io/) (Li et al., NeurIPS 2023) and are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). See [BIRD_LICENSE.md](BIRD_LICENSE.md) for the citation and details. Schemer doesn't depend on this dataset. It's the bundled demo.
 
+## History
+
+Started in November 2026 as a terminal text-to-SQL agent on Fireworks; the early
+commits cover schema-grounded generation with retries, pricing, and bounded history.
+Rebuilt as Schemer in December 2026: packaged as a CLI with eval and bench commands,
+read-only access enforced at two levels, support for any SQLite database, an
+original benchmark, and load and cost measurements.
+
 ## License
 
 MIT. See [LICENSE](LICENSE). The bundled BIRD data keeps its own license (CC BY-SA 4.0); see [BIRD_LICENSE.md](BIRD_LICENSE.md).
