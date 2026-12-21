@@ -30,6 +30,40 @@ def test_connection_is_read_only(db_path, statement):
     assert query_db(conn, "SELECT COUNT(*) AS n FROM customer")["n"].iloc[0] == 3
 
 
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "PRAGMA query_only = OFF",  # would switch off the query_only layer
+        "PRAGMA writable_schema = ON",
+        "BEGIN",
+        "VACUUM INTO '{tmp}/copy.sqlite'",  # would write a copy of the database to another file
+    ],
+)
+def test_pragmas_and_transactions_are_denied(db_path, tmp_path, statement):
+    conn = load_db(db_path)
+    with pytest.raises(sqlite3.Error, match="authoriz"):
+        query_db(conn, statement.format(tmp=tmp_path), return_as_df=False)
+    assert not (tmp_path / "copy.sqlite").exists()
+    with pytest.raises(sqlite3.Error):
+        query_db(conn, "INSERT INTO customer VALUES (4, 'Di', 'Ostrava')")
+
+
+def test_attach_cannot_create_or_write_other_files(db_path, tmp_path):
+    conn = load_db(db_path)
+    target = tmp_path / "attached.sqlite"
+    with pytest.raises(sqlite3.Error, match="authoriz"):
+        query_db(conn, f"ATTACH DATABASE '{target}' AS x", return_as_df=False)
+    assert not target.exists()
+
+
+def test_reads_still_work_under_the_authorizer(db_path):
+    conn = load_db(db_path)
+    recursive = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 3) SELECT SUM(i) AS s FROM n"
+    assert query_db(conn, recursive)["s"].iloc[0] == 6
+    assert len(query_db(conn, 'PRAGMA table_info("order")')) == 4
+    assert query_db(conn, "SELECT upper(name) AS u FROM customer WHERE id = 1")["u"].iloc[0] == "ANA"
+
+
 def test_multiple_statements_are_rejected(db_path):
     conn = load_db(db_path)
     with pytest.raises(sqlite3.Error):
