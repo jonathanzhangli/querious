@@ -2,8 +2,9 @@
 
 Design: a tool-calling loop. The full schema (DDL, optional column docs, sample rows) is in the system
 prompt, and the model has two tools: run_sql (read-only SQLite) and web_search (DuckDuckGo via ddgs).
-Each round the model either calls tools or writes the final answer. The loop has no round limit, but
-searches are limited. SQL errors come back as tool results, so the model corrects itself.
+Each round the model either calls tools or writes the final answer. After MAX_ROUNDS rounds the model
+is called once more with tools disabled, so it must answer; searches are limited separately.
+SQL errors come back as tool results, so the model corrects itself.
 A bounded conversation history is kept so follow-up questions ("now only for women") work.
 """
 
@@ -33,6 +34,8 @@ HISTORY_PREVIEW_ROWS = 5
 TOOL_RESULT_ROWS = 100  # rows of a SQL result the model sees
 SEARCH_RESULTS = 5
 MAX_SEARCHES = 3  # successful searches per question
+MAX_ROUNDS = 10  # tool-calling rounds per question; then the model must answer with what it has
+API_TIMEOUT_S = 60.0  # per model call
 PAGE_CHARS = 4000  # text of the top search result page the model sees
 
 INSTRUCTIONS = """You are an expert data analyst with a SQLite database and web search.
@@ -57,6 +60,11 @@ SQL rules:
 Final answer: 1-3 plain sentences based on the tool results. When you used web search,
 state the outside figures or events you relied on and cite their URLs. Say so if the search did not find them.
 If the question asks for data, end the final answer with the query whose result answers it, in a ```sql block."""
+
+ROUNDS_EXHAUSTED = (
+    "You have used all your tool calls for this question. Answer now from the results you already have, "
+    "say what you could not determine, and end with the query that best answers the question in a ```sql block."
+)
 
 TOOLS = [
     {
@@ -93,7 +101,7 @@ def get_client() -> OpenAI:
     api_key = os.environ.get("FIREWORKS_API_KEY")
     if not api_key:
         raise RuntimeError("FIREWORKS_API_KEY is not set. Export it or add it to a .env file (see .env.example).")
-    return OpenAI(base_url=FIREWORKS_BASE_URL, api_key=api_key)
+    return OpenAI(base_url=FIREWORKS_BASE_URL, api_key=api_key, timeout=API_TIMEOUT_S)
 
 
 def build_schema_context(conn: sqlite3.Connection, docs_dir: str | Path | None = None) -> str:
@@ -225,16 +233,23 @@ class Agent:
         answer = ""
         self._searches = 0
 
-        # No limit on rounds: the loop ends when the model answers instead of calling tools.
-        # Searches are limited separately (MAX_SEARCHES).
+        # The loop ends when the model answers instead of calling tools. After MAX_ROUNDS tool rounds the
+        # model is called with tool_choice="none", which forces a written answer from what it has so far.
         call = 0
         while True:
             call += 1
+            out_of_rounds = call > MAX_ROUNDS
+            if out_of_rounds:
+                messages.append({"role": "user", "content": ROUNDS_EXHAUSTED})
             response = self.client.chat.completions.create(
-                model=self.model, messages=messages, tools=TOOLS, temperature=0
+                model=self.model,
+                messages=messages,
+                tools=TOOLS,
+                tool_choice="none" if out_of_rounds else "auto",
+                temperature=0,
             )
             message = response.choices[0].message
-            if not message.tool_calls:
+            if out_of_rounds or not message.tool_calls:
                 answer = message.content or ""
                 break
             messages.append(

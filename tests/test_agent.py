@@ -136,3 +136,19 @@ def test_history_is_bounded_and_compact(db_path):
         "question 2",
         "question 3",
     ]
+
+
+def test_tool_loop_is_bounded(db_path):
+    """A model that never stops calling tools gets a final call with tools disabled, and must answer."""
+    from schemer.agent import MAX_ROUNDS
+
+    endless = [response(tool_calls=[tool_call("run_sql", "SELECT 1 AS one", f"c{i}")]) for i in range(MAX_ROUNDS)]
+    final = response("Ran out of rounds.\n```sql\nSELECT COUNT(*) AS n FROM customer\n```")
+    client = FakeClient([*endless, final])
+    result = Agent(load_db(db_path), client=client).ask("Loop forever")
+
+    assert result.model_calls == MAX_ROUNDS + 1
+    assert [r["tool_choice"] for r in client.requests] == ["auto"] * MAX_ROUNDS + ["none"]
+    assert "used all your tool calls" in client.requests[-1]["messages"][-1]["content"]
+    assert result.answer.startswith("Ran out of rounds")
+    assert result.df["n"].iloc[0] == 3
