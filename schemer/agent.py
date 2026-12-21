@@ -201,7 +201,9 @@ class Agent:
             if name == "run_sql":
                 step.df = query_db(self.conn, query.strip().rstrip(";"))
                 text = step.df.head(TOOL_RESULT_ROWS).to_string(index=False)
-                if len(step.df) > TOOL_RESULT_ROWS:
+                if step.df.attrs.get("truncated"):
+                    text += f"\n... (more than {len(step.df)} rows; use aggregation or LIMIT instead of listing them)"
+                elif len(step.df) > TOOL_RESULT_ROWS:
                     text += f"\n... ({len(step.df)} rows total)"
             elif name == "web_search":
                 if self._searches >= MAX_SEARCHES:

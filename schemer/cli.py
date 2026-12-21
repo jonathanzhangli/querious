@@ -28,7 +28,8 @@ def print_step(step: Step) -> None:
         if step.df is not None:
             print(step.df.head(MAX_DISPLAY_ROWS).to_string(index=False))
             if len(step.df) > MAX_DISPLAY_ROWS:
-                print(f"... ({len(step.df)} rows total)")
+                more = "more than " if step.df.attrs.get("truncated") else ""
+                print(f"... ({more}{len(step.df)} rows total)")
     if step.error:
         print(f"  Error: {step.error}")
 

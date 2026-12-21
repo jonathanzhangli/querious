@@ -1,4 +1,5 @@
 import sqlite3
+import time
 
 import pytest
 
@@ -86,3 +87,21 @@ def test_column_docs_are_optional(db_path, tmp_path):
     assert load_column_descriptions(docs_dir)["order"][0]["original_column_name"] == "status"
     assert load_column_descriptions(None) == {}
     assert find_docs_dir(tmp_path / "sub" / "x.sqlite") is None
+
+
+def test_runaway_query_is_cancelled(db_path):
+    conn = load_db(db_path)
+    endless = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT MAX(i) FROM n"
+    started = time.monotonic()
+    with pytest.raises(sqlite3.Error, match="cancelled"):
+        query_db(conn, endless, timeout_s=0.3)
+    assert time.monotonic() - started < 3
+    assert query_db(conn, "SELECT COUNT(*) AS n FROM customer")["n"].iloc[0] == 3  # connection still usable
+
+
+def test_large_results_are_capped(db_path):
+    conn = load_db(db_path)
+    many = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 50) SELECT i FROM n"
+    df = query_db(conn, many, max_rows=10)
+    assert len(df) == 10 and df.attrs["truncated"] is True
+    assert query_db(conn, many, max_rows=100).attrs["truncated"] is False

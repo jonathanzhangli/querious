@@ -2,6 +2,7 @@
 
 import csv
 import sqlite3
+import time
 from pathlib import Path
 from typing import Any
 
@@ -10,6 +11,9 @@ import pandas as pd
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEMO_DB_PATH = PROJECT_ROOT / "data" / "financial.sqlite"
 DOCS_DIR_NAME = "database_description"
+QUERY_TIMEOUT_S = 10.0  # a generated query running longer than this is cancelled
+MAX_ROWS = 10_000  # rows loaded from one query; the rest are dropped and the result is marked truncated
+_PROGRESS_EVERY = 10_000  # SQLite VM instructions between timeout checks
 
 
 # The only operations generated SQL may perform. Everything else (writes, DDL, ATTACH/DETACH,
@@ -58,16 +62,39 @@ def query_db(
     query: str,
     params: tuple | None = None,
     return_as_df: bool = True,
+    timeout_s: float = QUERY_TIMEOUT_S,
+    max_rows: int = MAX_ROWS,
 ) -> list[dict[str, Any]] | pd.DataFrame:
-    """Run one query and return a DataFrame (default) or a list of dicts. Errors are raised as sqlite3.Error."""
+    """Run one query and return a DataFrame (default) or a list of dicts. Errors are raised as sqlite3.Error.
+
+    The query is cancelled after timeout_s, and at most max_rows rows are loaded. A DataFrame cut off at
+    max_rows has df.attrs["truncated"] = True.
+    """
+    deadline = time.monotonic() + timeout_s
+    # Returning a truthy value from the progress handler makes SQLite abort the running statement.
+    conn.set_progress_handler(lambda: time.monotonic() > deadline, _PROGRESS_EVERY)
     try:
-        if return_as_df:
-            return pd.read_sql_query(query, conn, params=params)
         cursor = conn.execute(query, params or ())
-        columns = [d[0] for d in cursor.description]
-        return [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
-    except (sqlite3.Error, pd.errors.DatabaseError) as e:
+        columns = [d[0] for d in cursor.description or ()]
+        rows = cursor.fetchmany(max_rows + 1)
+    except sqlite3.OperationalError as e:
+        if str(e) == "interrupted":
+            raise sqlite3.Error(f"Query cancelled: it ran longer than {timeout_s:g}s") from e
         raise sqlite3.Error(f"Error executing query: {e}") from e
+    except sqlite3.Error as e:
+        raise sqlite3.Error(f"Error executing query: {e}") from e
+    finally:
+        conn.set_progress_handler(None, 0)
+
+    if not columns:
+        raise sqlite3.Error("Error executing query: only queries that return rows (SELECT or WITH) are supported")
+    truncated = len(rows) > max_rows
+    rows = [tuple(row) for row in rows[:max_rows]]
+    if not return_as_df:
+        return [dict(zip(columns, row, strict=True)) for row in rows]
+    df = pd.DataFrame.from_records(rows, columns=columns)
+    df.attrs["truncated"] = truncated
+    return df
 
 
 def find_docs_dir(db_path: str | Path) -> Path | None:
