@@ -1,4 +1,4 @@
-from schemer.eval import extract_fenced_sql, is_correct
+from querious.eval import extract_fenced_sql, is_correct
 
 
 def test_values_compared_not_aliases():

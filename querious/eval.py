@@ -1,6 +1,6 @@
 """Accuracy eval: run the agent on a benchmark file and score its result rows against gold SQL results.
 
-Run with: schemer eval [--questions FILE] [--db PATH] [--model MODEL] [--baseline]
+Run with: querious eval [--questions FILE] [--db PATH] [--model MODEL] [--baseline]
 Prints per-question PASS/FAIL, accuracy and latency, and writes a JSON report to results/.
 
 A benchmark file is a JSON list of {"id", "question", "gold_sql", "expected_result", ...}.
@@ -16,8 +16,8 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from schemer.agent import DEFAULT_MODEL, Agent, get_client
-from schemer.db import DEMO_DB_PATH, PROJECT_ROOT, find_docs_dir, load_db, query_db
+from querious.agent import DEFAULT_MODEL, Agent, get_client
+from querious.db import DEMO_DB_PATH, PROJECT_ROOT, find_docs_dir, load_db, query_db
 
 DEFAULT_QUESTIONS = PROJECT_ROOT / "benchmarks" / "financial.json"
 RESULTS_DIR = PROJECT_ROOT / "results"
@@ -41,7 +41,7 @@ def extract_fenced_sql(text: str) -> str:
 
 
 def run_baseline(client, model: str, conn: sqlite3.Connection, question: str):
-    """The naive approach Schemer is compared against: a one-line prompt, no schema, no retries."""
+    """The naive approach Querious is compared against: a one-line prompt, no schema, no retries."""
     start = time.perf_counter()
     response = client.chat.completions.create(
         model=model,
@@ -62,7 +62,7 @@ def results_path(kind: str, model: str) -> Path:
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(prog="schemer eval", description="Score the agent on a benchmark file.")
+    parser = argparse.ArgumentParser(prog="querious eval", description="Score the agent on a benchmark file.")
     parser.add_argument("--questions", default=str(DEFAULT_QUESTIONS), help="benchmark JSON file")
     parser.add_argument("--db", default=str(DEMO_DB_PATH), help="database the benchmark runs against")
     parser.add_argument("--model", default=DEFAULT_MODEL)

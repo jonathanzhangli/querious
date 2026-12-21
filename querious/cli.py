@@ -1,20 +1,20 @@
 """Command-line entry point.
 
-schemer [--db PATH] [--docs DIR] [--model MODEL]   interactive session (default)
-schemer eval [...]                                 accuracy on the benchmark questions
-schemer bench [...]                                latency, cost and throughput under load
+querious [--db PATH] [--docs DIR] [--model MODEL]   interactive session (default)
+querious eval [...]                                 accuracy on the benchmark questions
+querious bench [...]                                latency, cost and throughput under load
 """
 
 import argparse
 import sys
 from pathlib import Path
 
-from schemer import __version__
-from schemer.agent import DEFAULT_MODEL, MAX_HISTORY_TURNS, Agent, AgentResult, Step
-from schemer.db import DEMO_DB_PATH, find_docs_dir, load_db
+from querious import __version__
+from querious.agent import DEFAULT_MODEL, MAX_HISTORY_TURNS, Agent, AgentResult, Step
+from querious.db import DEMO_DB_PATH, find_docs_dir, load_db
 
 MAX_DISPLAY_ROWS = 20
-SUBCOMMANDS = {"eval": "schemer.eval", "bench": "schemer.bench"}
+SUBCOMMANDS = {"eval": "querious.eval", "bench": "querious.bench"}
 
 
 def print_step(step: Step) -> None:
@@ -50,10 +50,11 @@ def print_result(result: AgentResult) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="schemer",
-        description="Ask questions about a SQLite database in plain English. Schemer writes the SQL, runs it "
+        prog="querious",
+        description="Ask questions about a SQLite database in plain English. Querious writes the SQL, runs it "
         "read-only, and shows the query, the rows and a short answer.",
-        epilog="Subcommands: 'schemer eval --help' (benchmark accuracy), 'schemer bench --help' (latency under load).",
+        epilog="Subcommands: 'querious eval --help' (benchmark accuracy), "
+        "'querious bench --help' (latency under load).",
     )
     parser.add_argument("--db", default=str(DEMO_DB_PATH), help="path to a SQLite database (default: the demo DB)")
     parser.add_argument(
@@ -69,7 +70,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="disable web search, so nothing from the database can be sent to a search engine",
     )
-    parser.add_argument("--version", action="version", version=f"schemer {__version__}")
+    parser.add_argument("--version", action="version", version=f"querious {__version__}")
     return parser
 
 

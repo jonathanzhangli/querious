@@ -1,6 +1,6 @@
 import pytest
 
-from schemer.cli import main
+from querious.cli import main
 
 
 def test_help(capsys):
@@ -15,7 +15,7 @@ def test_subcommand_help(sub, capsys):
     with pytest.raises(SystemExit) as exc:
         main([sub, "--help"])
     assert exc.value.code == 0
-    assert f"schemer {sub}" in capsys.readouterr().out
+    assert f"querious {sub}" in capsys.readouterr().out
 
 
 def test_missing_db_exits_cleanly(tmp_path, monkeypatch):
@@ -29,9 +29,9 @@ def test_shows_the_answering_query_result_not_the_last_exploratory_one(db_path, 
     """The model explores (SELECT DISTINCT city) after the query that answers; the table shown must be the answer's."""
     from conftest import FakeClient, response, tool_call
 
-    from schemer.agent import Agent
-    from schemer.cli import print_result, print_step
-    from schemer.db import load_db
+    from querious.agent import Agent
+    from querious.cli import print_result, print_step
+    from querious.db import load_db
 
     client = FakeClient(
         [

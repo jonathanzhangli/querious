@@ -3,7 +3,7 @@ import time
 
 import pytest
 
-from schemer.db import find_docs_dir, load_column_descriptions, load_db, query_db
+from querious.db import find_docs_dir, load_column_descriptions, load_db, query_db
 
 
 def test_query_returns_dataframe_and_dicts(db_path):

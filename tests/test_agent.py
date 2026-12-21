@@ -1,9 +1,9 @@
 import pytest
 from conftest import FakeClient, response, tool_call
 
-from schemer import agent as agent_module
-from schemer.agent import Agent, build_schema_context, extract_sql, trim_history
-from schemer.db import find_docs_dir, load_db
+from querious import agent as agent_module
+from querious.agent import Agent, build_schema_context, extract_sql, trim_history
+from querious.db import find_docs_dir, load_db
 
 
 def make_agent(db_path, responses, **kwargs):
@@ -141,7 +141,7 @@ def test_history_is_bounded_and_compact(db_path):
 
 def test_tool_loop_is_bounded(db_path):
     """A model that never stops calling tools gets a final call with tools disabled, and must answer."""
-    from schemer.agent import MAX_ROUNDS
+    from querious.agent import MAX_ROUNDS
 
     endless = [response(tool_calls=[tool_call("run_sql", "SELECT 1 AS one", f"c{i}")]) for i in range(MAX_ROUNDS)]
     final = response("Ran out of rounds.\n```sql\nSELECT COUNT(*) AS n FROM customer\n```")

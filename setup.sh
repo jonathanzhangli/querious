@@ -2,7 +2,7 @@
 
 set -e
 
-echo "Setting up Schemer and its demo database (BIRD financial)..."
+echo "Setting up Querious and its demo database (BIRD financial)..."
 echo ""
 
 BIRD_DEV_URL="https://bird-bench.oss-cn-beijing.aliyuncs.com/dev.zip"
@@ -72,5 +72,5 @@ echo "Setup complete!"
 echo ""
 echo "To get started:"
 echo "  1. cp .env.example .env   and set FIREWORKS_API_KEY"
-echo "  2. uv run schemer"
+echo "  2. uv run querious"
 echo ""

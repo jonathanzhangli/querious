@@ -1,4 +1,4 @@
-"""The Schemer agent: natural-language questions in, SQL and answers out.
+"""The Querious agent: natural-language questions in, SQL and answers out.
 
 Design: a tool-calling loop. The full schema (DDL, optional column docs, sample rows) is in the system
 prompt, and the model has two tools: run_sql (read-only SQLite) and web_search (DuckDuckGo via ddgs).
@@ -22,7 +22,7 @@ from ddgs import DDGS
 from dotenv import load_dotenv
 from openai import OpenAI
 
-from schemer.db import load_column_descriptions, query_db
+from querious.db import load_column_descriptions, query_db
 
 load_dotenv()
 

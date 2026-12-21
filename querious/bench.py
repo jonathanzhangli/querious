@@ -1,7 +1,7 @@
 """Performance under load: startup time, latency (end-to-end and per component), calls, tokens,
 estimated cost, throughput and errors at several concurrency levels.
 
-Run with: schemer bench [--concurrency 1,4,8] [--repeat 1] [--web] [--model MODEL]
+Run with: querious bench [--concurrency 1,4,8] [--repeat 1] [--web] [--model MODEL]
 Writes a JSON report (every question's raw measurements) to results/ and prints a summary per level.
 
 Measurement is done from the outside, without changing the agent: the agent gets an OpenAI client
@@ -23,9 +23,9 @@ from dataclasses import asdict, dataclass, field
 
 import openai
 
-from schemer.agent import DEFAULT_MODEL, Agent, get_client
-from schemer.db import DEMO_DB_PATH, PROJECT_ROOT, find_docs_dir, load_db
-from schemer.eval import DEFAULT_QUESTIONS, results_path
+from querious.agent import DEFAULT_MODEL, Agent, get_client
+from querious.db import DEMO_DB_PATH, PROJECT_ROOT, find_docs_dir, load_db
+from querious.eval import DEFAULT_QUESTIONS, results_path
 
 # Questions that need outside facts, so they exercise web_search (not scored: there is no gold answer).
 WEB_QUESTIONS = [
@@ -39,14 +39,14 @@ STARTUP_RUNS = 3
 PRICE_IN_PER_M = 0.30
 PRICE_OUT_PER_M = 1.20
 
-# Runs in a fresh Python process, so imports are cold like a real `schemer` launch.
+# Runs in a fresh Python process, so imports are cold like a real `querious` launch.
 STARTUP_SCRIPT = """
 import json, time
 t0 = time.perf_counter()
-import schemer.cli  # everything the CLI imports: openai, pandas, ddgs, ...
+import querious.cli  # everything the CLI imports: openai, pandas, ddgs, ...
 t1 = time.perf_counter()
-from schemer.agent import Agent
-from schemer.db import DEMO_DB_PATH, find_docs_dir, load_db
+from querious.agent import Agent
+from querious.db import DEMO_DB_PATH, find_docs_dir, load_db
 conn = load_db()
 t2 = time.perf_counter()
 Agent(conn, docs_dir=find_docs_dir(DEMO_DB_PATH))  # builds the schema prompt and the API client
@@ -281,7 +281,7 @@ def print_summary(concurrency: int, kind: str, s: dict, wall_s: float | None, re
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(prog="schemer bench", description="Measure the agent's performance under load.")
+    parser = argparse.ArgumentParser(prog="querious bench", description="Measure the agent's performance under load.")
     parser.add_argument("--concurrency", default="1,4,8", help="comma-separated numbers of simultaneous users")
     parser.add_argument("--repeat", type=int, default=1, help="times to run the question set at each level")
     parser.add_argument("--web", action="store_true", help="also run the 2 web-search questions (slow)")
