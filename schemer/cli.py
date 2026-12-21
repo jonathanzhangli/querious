@@ -64,6 +64,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--history", type=int, default=MAX_HISTORY_TURNS, help="previous turns kept for follow-up questions"
     )
+    parser.add_argument(
+        "--no-web",
+        action="store_true",
+        help="disable web search, so nothing from the database can be sent to a search engine",
+    )
     parser.add_argument("--version", action="version", version=f"schemer {__version__}")
     return parser
 
@@ -73,10 +78,18 @@ def chat(argv: list[str]) -> None:
     docs_dir = Path(args.docs) if args.docs else find_docs_dir(args.db)
 
     try:
-        agent = Agent(load_db(args.db), model=args.model, docs_dir=docs_dir, max_history_turns=args.history)
+        agent = Agent(
+            load_db(args.db),
+            model=args.model,
+            docs_dir=docs_dir,
+            max_history_turns=args.history,
+            web_search_enabled=not args.no_web,
+        )
     except (FileNotFoundError, RuntimeError) as e:  # missing database or API key
         sys.exit(f"Error: {e}")
     print(f"Connected to {args.db} using {args.model}" + (f" (column docs: {docs_dir})" if docs_dir else ""))
+    if args.no_web:
+        print("Web search is off.")
     print("Ask a question (follow-ups welcome). Type 'exit' or 'quit' to leave.\n")
 
     while True:
