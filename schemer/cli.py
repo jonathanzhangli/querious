@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 from schemer import __version__
-from schemer.agent import DEFAULT_MODEL, MAX_HISTORY_TURNS, Agent, Step
+from schemer.agent import DEFAULT_MODEL, MAX_HISTORY_TURNS, Agent, AgentResult, Step
 from schemer.db import DEMO_DB_PATH, find_docs_dir, load_db
 
 MAX_DISPLAY_ROWS = 20
@@ -18,20 +18,34 @@ SUBCOMMANDS = {"eval": "schemer.eval", "bench": "schemer.bench"}
 
 
 def print_step(step: Step) -> None:
-    """Show each tool call as it happens, since web questions can take several seconds per step."""
+    """Show each tool call as it happens (web questions can take several seconds per step).
+
+    Only the query and its row count: the table shown at the end is the answering query's result, so an
+    exploratory query (like SELECT DISTINCT region) is never mistaken for the answer.
+    """
     if step.tool == "web_search":
         print(f"\nSearch: {step.query}")
         for url in step.urls:
             print(f"  {url}")
     else:
-        print(f"\nSQL:\n{step.query}\n")
+        print(f"\nSQL: {step.query}")
         if step.df is not None:
-            print(step.df.head(MAX_DISPLAY_ROWS).to_string(index=False))
-            if len(step.df) > MAX_DISPLAY_ROWS:
-                more = "more than " if step.df.attrs.get("truncated") else ""
-                print(f"... ({more}{len(step.df)} rows total)")
+            more = "more than " if step.df.attrs.get("truncated") else ""
+            print(f"  -> {more}{len(step.df)} row(s)")
     if step.error:
         print(f"  Error: {step.error}")
+
+
+def print_result(result: AgentResult) -> None:
+    """The answering query (the one the model names, re-run by the agent), its rows, then the answer."""
+    if result.sql and result.df is not None:
+        print(f"\nAnswering query:\n{result.sql}\n")
+        print(result.df.head(MAX_DISPLAY_ROWS).to_string(index=False))
+        if len(result.df) > MAX_DISPLAY_ROWS:
+            more = "more than " if result.df.attrs.get("truncated") else ""
+            print(f"... ({more}{len(result.df)} rows total)")
+    print(f"\n{result.answer or '(no answer)'}")
+    print(f"\n({result.latency_s:.1f}s, {result.model_calls} model call(s), {len(result.steps)} tool call(s))\n")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -81,8 +95,7 @@ def chat(argv: list[str]) -> None:
             print(f"Error: {e}\n")
             continue
 
-        print(f"\n{result.answer or '(no answer)'}")
-        print(f"\n({result.latency_s:.1f}s, {result.model_calls} model call(s), {len(result.steps)} tool call(s))\n")
+        print_result(result)
 
 
 def main(argv: list[str] | None = None) -> None:
